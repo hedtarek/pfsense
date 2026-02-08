@@ -1,0 +1,45 @@
+---
+- name: Vérifier interfaces pfSense
+  hosts: pfsense
+  gather_facts: no
+
+  tasks:
+    - name: Lister interfaces (brut)
+      ansible.builtin.shell: ifconfig
+      register: output
+      changed_when: false
+
+    - name: Affichage brut (debug complet)
+      debug:
+        var: output.stdout_lines
+
+    - name: Résumé interfaces (interface | IP | status)
+      ansible.builtin.shell: |
+        ifconfig | awk '
+        /^[a-z]/ {
+          if (iface != "") {
+            printf "%-8s | %-15s | %s\n", iface, ip, status
+          }
+          iface=$1
+          sub(":", "", iface)
+          ip="N/A"
+          status="DOWN"
+        }
+        /inet / {
+          ip=$2
+        }
+        /status: active/ {
+          status="UP"
+        }
+        END {
+          if (iface != "") {
+            printf "%-8s | %-15s | %s\n", iface, ip, status
+          }
+        }
+        '
+      register: interfaces_light
+      changed_when: false
+
+    - name: Affichage interfaces (light)
+      debug:
+        msg: "{{ interfaces_light.stdout_lines }}"
